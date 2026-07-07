@@ -1,0 +1,26 @@
+{
+  "projects": [],
+  "multimodalConfig": {
+    "textModel": "deepseek/deepseek-v4-flash",
+    "visionModel": "qwen/qwen3.6-35b",
+    "baseUrl": "",
+    "apiKey": ""
+  },
+  "imageGenConfig": {
+    "provider": "pollinations",
+    "baseUrl": "",
+    "apiKey": "",
+    "model": "flux"
+  },
+  "videoGenConfig": {
+    "provider": "jiutian",
+    "baseUrl": "",
+    "apiKey": "",
+    "model": "bytedance/seedance-2.0"
+  },
+  "referenceImages": [],
+  "assetLibrary": [],
+  "promptTemplates": [],
+  "modelProviders": [],
+  "generationHistory": []
+}

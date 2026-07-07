@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.trae/
+*.log
+.env
+.env.local
+
+# Database with sensitive API keys
+data/db.json
+data/asset-images/
+
+# Generated content (test artifacts)
+data/generated-images/
+data/uploads/
+data/video-projects/

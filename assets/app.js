@@ -3008,9 +3008,77 @@
             document.getElementById('asset-name').value = item.name;
             document.getElementById('asset-description').value = item.description || '';
             document.getElementById('asset-keywords').value = (item.keywords || []).join(', ');
-            document.getElementById('asset-image-url').value = item.imageUrl || '';
+            setAssetImageUrl(item.imageUrl || '');
             document.getElementById('modal-asset-form').style.display = 'flex';
         });
+    }
+
+    function renderAssetImagePreview(url) {
+        var preview = document.getElementById('asset-image-preview');
+        if (!preview) return;
+        if (!url) {
+            preview.style.display = 'none';
+            preview.innerHTML = '';
+            return;
+        }
+        preview.style.display = 'block';
+        preview.innerHTML = '<img src="' + escapeHtml(url) + '" alt="素材预览" style="width:100%;max-height:180px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:var(--bg-tertiary);">';
+    }
+
+    function setAssetImageUrl(url) {
+        var input = document.getElementById('asset-image-url');
+        if (input) input.value = url || '';
+        renderAssetImagePreview(url || '');
+    }
+
+    function uploadAssetImageFile(file, options) {
+        if (!file) return Promise.resolve(null);
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+            showToast('仅支持 JPG、PNG、WebP 图片', 'error');
+            return Promise.resolve(null);
+        }
+        var formData = new FormData();
+        formData.append('image', file);
+        showToast('正在上传素材图片...', 'warning');
+        return fetch(API_BASE + '/asset-library/upload-image', { method: 'POST', body: formData })
+            .then(function (r) {
+                return r.json().then(function (data) {
+                    if (!r.ok) throw new Error(data.message || data.error || '上传失败');
+                    return data;
+                });
+            })
+            .then(function (data) {
+                if (data && data.id) {
+                    assetEditingId = data.id;
+                    document.getElementById('asset-form-title').textContent = '确认素材信息';
+                    if (!document.getElementById('asset-name').value.trim()) {
+                        document.getElementById('asset-name').value = (data.originalName || file.name || '').replace(/\.[^.]+$/, '') || '未命名素材';
+                    }
+                    setAssetImageUrl(data.url || '');
+                    showToast('素材图片已上传');
+                    if (options && options.autoDescribe) {
+                        return fetch(API_BASE + '/asset-library/' + data.id + '/auto-describe', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ imageUrl: data.url })
+                        })
+                        .then(function (r) { return r.json(); })
+                        .then(function (desc) {
+                            openAssetFormForReview(data.id, Object.assign({}, desc || {}, { imageUrl: data.url }));
+                            return data;
+                        })
+                        .catch(function () {
+                            showToast('AI 分析失败，可手动编辑', 'error');
+                            return data;
+                        });
+                    }
+                }
+                return data;
+            })
+            .catch(function (err) {
+                showToast('上传失败：' + err.message, 'error');
+                return null;
+            });
     }
 
     // 素材库 Tab 切换
@@ -3044,8 +3112,25 @@
         document.getElementById('asset-name').value = '';
         document.getElementById('asset-description').value = '';
         document.getElementById('asset-keywords').value = '';
-        document.getElementById('asset-image-url').value = '';
+        setAssetImageUrl('');
+        var localImageInput = document.getElementById('asset-local-image');
+        if (localImageInput) localImageInput.value = '';
         document.getElementById('modal-asset-form').style.display = 'flex';
+    });
+
+    document.getElementById('btn-upload-asset-image')?.addEventListener('click', function () {
+        document.getElementById('asset-local-image')?.click();
+    });
+
+    document.getElementById('asset-local-image')?.addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        uploadAssetImageFile(file, { autoDescribe: false }).then(function () {
+            loadAssetLibrary();
+        });
+    });
+
+    document.getElementById('asset-image-url')?.addEventListener('input', function () {
+        renderAssetImagePreview(this.value.trim());
     });
 
     // 保存素材
@@ -3105,35 +3190,9 @@
     }
 
     function handleAssetImageUpload(files) {
-        var formData = new FormData();
-        for (var i = 0; i < Math.min(files.length, 10); i++) {
-            formData.append('image', files[i]);
-        }
-        showToast('正在上传素材图片...', 'warning');
-        fetch(API_BASE + '/asset-library/upload-image', { method: 'POST', body: formData })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data && data.id) {
-                    showToast('素材图片已上传，正在 AI 分析...');
-                    // 自动触发 AI 描述
-                    fetch(API_BASE + '/asset-library/' + data.id + '/auto-describe', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ imageUrl: data.url })
-                    })
-                    .then(function (r) { return r.json(); })
-                    .then(function (desc) {
-                        if (desc) {
-                            showToast('AI 分析完成，建议名称：' + (desc.suggestedName || '未命名'));
-                            // 打开编辑面板让用户确认
-                            openAssetFormForReview(data.id, desc);
-                        }
-                    })
-                    .catch(function () { showToast('AI 分析失败，可手动编辑', 'error'); });
-                }
-                loadAssetLibrary();
-            })
-            .catch(function (err) { showToast('上传失败：' + err.message, 'error'); });
+        uploadAssetImageFile(files && files[0], { autoDescribe: true }).then(function () {
+            loadAssetLibrary();
+        });
     }
 
     function openAssetFormForReview(id, desc) {
@@ -3144,7 +3203,7 @@
         document.getElementById('asset-name').value = desc.suggestedName || '未命名素材';
         document.getElementById('asset-description').value = desc.description || '';
         document.getElementById('asset-keywords').value = (desc.keywords || []).join(', ');
-        document.getElementById('asset-image-url').value = desc.imageUrl || '';
+        setAssetImageUrl(desc.imageUrl || '');
         document.getElementById('modal-asset-form').style.display = 'flex';
     }
 

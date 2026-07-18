@@ -38,6 +38,7 @@ const upload = multer({
 
 // 参考图专用上传（保存到 reference-images 目录）
 const REF_IMAGES_DIR = path.join(DATA_DIR, 'reference-images');
+const ASSET_IMAGES_DIR = path.join(DATA_DIR, 'asset-images');
 const uploadRefImage = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, REF_IMAGES_DIR),
@@ -51,7 +52,7 @@ const uploadRefImage = multer({
 });
 
 // 素材图片专用上传
-const uploadAssetImage = multer({ dest: path.join(DATA_DIR, 'asset-images'), limits: { fileSize: 100 * 1024 * 1024 } });
+const uploadAssetImage = multer({ dest: ASSET_IMAGES_DIR, limits: { fileSize: 100 * 1024 * 1024 } });
 
 // ===== 文件文本提取 =====
 // 从 PPTX/DOCX/PDF/Excel 等文件中提取纯文本
@@ -1688,6 +1689,19 @@ app.post('/api/asset-library/upload', (req, res) => {
   res.json({ message: '请通过图片生成模块的参考图上传功能上传' });
 });
 
+app.get('/api/asset-library/assets/:filename', (req, res) => {
+  const filename = path.basename(req.params.filename);
+  const filePath = path.resolve(ASSET_IMAGES_DIR, filename);
+  const assetDir = path.resolve(ASSET_IMAGES_DIR);
+  if (!filePath.startsWith(assetDir + path.sep)) {
+    return res.status(403).json({ message: '非法文件路径' });
+  }
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ message: '图片不存在' });
+  }
+  res.sendFile(filePath);
+});
+
 app.post('/api/asset-library/:id/describe', async (req, res) => {
   const item = db.assetLibrary.find(a => a.id === req.params.id);
   if (!item) return res.status(404).json({ message: '素材不存在' });
@@ -1707,13 +1721,14 @@ app.post('/api/asset-library/:id/describe', async (req, res) => {
 app.post('/api/asset-library/upload-image', uploadAssetImage.single('image'), (req, res) => {
   const file = req.file as Express.Multer.File;
   if (!file) return res.status(400).json({ error: '请上传一个图片文件' });
+  const imageUrl = `${req.protocol}://${req.get('host')}/api/asset-library/assets/${encodeURIComponent(file.filename)}`;
 
   const fileInfo = {
     id: generateId('ast'),
     filename: file.filename,
     originalName: file.originalname,
     size: file.size,
-    url: `asset-images/${file.filename}`,
+    url: imageUrl,
   };
 
   // 创建临时的 AssetLibraryItem，前端可获取 id 用于后续 AI 描述
@@ -1723,7 +1738,7 @@ app.post('/api/asset-library/upload-image', uploadAssetImage.single('image'), (r
     name: '未命名素材',
     description: '待AI描述',
     keywords: [],
-    imageUrl: fileInfo.url,
+    imageUrl,
     attributes: {},
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -1746,7 +1761,11 @@ app.post('/api/asset-library/:id/auto-describe', async (req, res) => {
   if (!db.modelConfig.apiKey) return res.json({ message: '大模型未配置' });
 
   try {
-    const imageAbsPath = path.resolve(DATA_DIR, imageToAnalyze);
+    let imageAbsPath = path.resolve(DATA_DIR, imageToAnalyze);
+    const assetUrlMatch = String(imageToAnalyze).match(/\/api\/asset-library\/assets\/([^/?#]+)/);
+    if (assetUrlMatch) {
+      imageAbsPath = path.resolve(ASSET_IMAGES_DIR, decodeURIComponent(assetUrlMatch[1]));
+    }
 
     // 调用视觉模型分析图片，获取详细描述
     const description = await callVisionModel(imageAbsPath,

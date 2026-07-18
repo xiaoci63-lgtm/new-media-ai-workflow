@@ -2028,7 +2028,15 @@ IMAGE_MODEL_RATIO=</code>
                 <div class="form-row"><label>素材名称（用于@引用）</label><input class="form-input" type="text" id="asset-name" placeholder="如：智能台灯、温馨书桌、白领女性"></div>
                 <div class="form-row"><label>素材描述</label><textarea class="form-input" id="asset-description" rows="4" placeholder="AI会自动生成，也可手动编辑（200字以内的特征描述）"></textarea></div>
                 <div class="form-row"><label>关键词（逗号分隔）</label><input class="form-input" type="text" id="asset-keywords" placeholder="如：白色,极简,LED,护眼"></div>
-                <div class="form-row"><label>素材图片URL（可选，产品/人物/场景建议上传）</label><input class="form-input" type="text" id="asset-image-url" placeholder="留空则无图片"></div>
+                <div class="form-row">
+                    <label>素材图片（支持本地上传或填写URL）</label>
+                    <div style="display:flex;gap:0.5rem;align-items:center;">
+                        <input class="form-input" type="text" id="asset-image-url" placeholder="留空则无图片" style="flex:1;">
+                        <button class="btn btn-sm" type="button" id="btn-upload-asset-image">本地上传</button>
+                    </div>
+                    <input class="form-input" type="file" id="asset-local-image" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                    <div id="asset-image-preview" style="display:none;margin-top:0.5rem;"></div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn" onclick="document.getElementById('modal-asset-form').style.display='none'">取消</button>
